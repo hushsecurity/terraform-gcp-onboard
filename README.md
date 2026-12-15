@@ -15,7 +15,7 @@ Terraform module to integrate your GCP project(s) with Hush Security.
 This module supports two deployment modes:
 
 - **Single Project**: Onboard a specific GCP project by providing its ID.
-- **Organization**: Auto-discover and onboard all active projects under a GCP organization.
+- **Organization**: Auto-discover and onboard all active projects under a GCP organization, including folders up to three levels deep. For deeper nesting, set `project_ids` explicitly.
 
 ## Usage
 
