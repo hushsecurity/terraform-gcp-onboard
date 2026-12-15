@@ -155,6 +155,28 @@ module "hush_security" {
 
 > `roles/cloudasset.viewer` and org-level `roles/browser` are always granted.
 
+### APIs enabled
+
+With `enable_per_project_apis` (default `true`) the module enables, on every
+monitored project and on the service-account project, the APIs the enabled
+features call. An API is never disabled, neither when a feature is turned off
+nor on `terraform destroy`, since it may have been in use before.
+
+| Feature | APIs |
+|---------|------|
+| always | `cloudasset.googleapis.com` |
+| iam_readonly | `iam.googleapis.com`, `monitoring.googleapis.com`, `policyanalyzer.googleapis.com` |
+| secret_manager_readonly | `secretmanager.googleapis.com` |
+| gcs_tf_state_readonly | `storage.googleapis.com` |
+| artifact_registry_readonly | `artifactregistry.googleapis.com` |
+| entitlements_readonly | `iam.googleapis.com` |
+| vertex_agents_readonly | `aiplatform.googleapis.com`, `policyanalyzer.googleapis.com` (also with `enable_per_project_apis = false`) |
+| mcp_registry_readonly | `apihub.googleapis.com`, `policyanalyzer.googleapis.com` (also with `enable_per_project_apis = false`) |
+
+The service-account project also gets `cloudresourcemanager.googleapis.com`,
+`cloudasset.googleapis.com`, `monitoring.googleapis.com` and
+`policyanalyzer.googleapis.com` in every configuration.
+
 ### Overrides
 
 | Name | Description | Type | Default | Required |

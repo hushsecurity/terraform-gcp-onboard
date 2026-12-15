@@ -43,12 +43,24 @@ locals {
   # extra roles/APIs shared by both agent features
   agents_enabled = var.vertex_agents_readonly || var.mcp_registry_readonly
 
-  # APIs that must be enabled on every monitored project
-  per_project_apis = distinct(concat(
-    var.enable_per_project_apis ? [
+  # APIs the enabled features call. cloudasset backs every feature's resource
+  # listing, so it is on whatever is enabled.
+  feature_apis = distinct(concat(
+    ["cloudasset.googleapis.com"],
+    var.iam_readonly ? [
+      "iam.googleapis.com",
       "monitoring.googleapis.com",
       "policyanalyzer.googleapis.com",
     ] : [],
+    var.secret_manager_readonly ? ["secretmanager.googleapis.com"] : [],
+    var.gcs_tf_state_readonly ? ["storage.googleapis.com"] : [],
+    var.artifact_registry_readonly ? ["artifactregistry.googleapis.com"] : [],
+    var.entitlements_readonly ? ["iam.googleapis.com"] : [],
+  ))
+
+  # APIs that must be enabled on every monitored project
+  per_project_apis = distinct(concat(
+    var.enable_per_project_apis ? local.feature_apis : [],
     var.vertex_agents_readonly ? ["aiplatform.googleapis.com"] : [],
     var.mcp_registry_readonly ? ["apihub.googleapis.com"] : [],
     local.agents_enabled ? ["policyanalyzer.googleapis.com"] : [],
