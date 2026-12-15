@@ -1,13 +1,24 @@
 locals {
-  # All folder resource names (e.g. "folders/123") discovered at levels 1-2.
-  all_folder_resource_names = var.project_ids == null ? distinct(concat(
-    [for f in data.google_folders.level1[0].folders : f.name if f.state == "ACTIVE"],
-    flatten([
-      for fs in values(data.google_folders.level2) : [
-        for f in fs.folders : f.name if f.state == "ACTIVE"
-      ]
-    ]),
-  )) : []
+  # ACTIVE folder resource names (e.g. "folders/123") per nesting level.
+  folders_level1 = var.project_ids == null ? [
+    for f in data.google_folders.level1[0].folders : f.name if f.state == "ACTIVE"
+  ] : []
+  folders_level2 = flatten([
+    for fs in values(data.google_folders.level2) : [
+      for f in fs.folders : f.name if f.state == "ACTIVE"
+    ]
+  ])
+  folders_level3 = flatten([
+    for fs in values(data.google_folders.level3) : [
+      for f in fs.folders : f.name if f.state == "ACTIVE"
+    ]
+  ])
+
+  all_folder_resource_names = distinct(concat(
+    local.folders_level1,
+    local.folders_level2,
+    local.folders_level3,
+  ))
 
   # Numeric folder ids (e.g. "123") used for `parent.id:` filter on google_projects.
   all_folder_numeric_ids = [
@@ -15,7 +26,7 @@ locals {
   ]
 
   # Project discovery: explicit list or auto-discovered (minus exclusions).
-  # Auto-discovery walks org + folders up to 2 levels deep.
+  # Auto-discovery walks the org and folders up to three levels down.
   discovered_project_ids = var.project_ids == null ? distinct(concat(
     [for p in data.google_projects.org[0].projects : p.project_id],
     flatten([
