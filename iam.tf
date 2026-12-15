@@ -27,12 +27,14 @@ resource "google_organization_iam_member" "browser" {
 }
 
 resource "google_project_service" "required_apis" {
-  for_each = toset([
+  # IAM calls are billed to the service account's own project, so it needs the
+  # feature APIs too, whether or not it is one of the monitored projects.
+  for_each = toset(concat([
     "cloudresourcemanager.googleapis.com",
     "cloudasset.googleapis.com",
     "monitoring.googleapis.com",
     "policyanalyzer.googleapis.com",
-  ])
+  ], local.per_project_apis))
 
   project            = local.service_account_project_id
   service            = each.value

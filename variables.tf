@@ -149,9 +149,10 @@ variable "entitlements_readonly" {
 
 variable "enable_per_project_apis" {
   description = <<-EOT
-    Enable Policy Analyzer API on each monitored project. If apply fails with
-    "Permission denied to list services" on some projects, set this to false
-    and re-apply.
+    Enable the APIs the enabled features call on each monitored project and on
+    the service-account project. APIs are never disabled, not on destroy either.
+    If apply fails with "Permission denied to list services" on some projects,
+    set this to false, re-apply, and enable the APIs on those projects yourself.
   EOT
   type        = bool
   default     = true
