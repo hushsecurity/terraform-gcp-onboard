@@ -147,6 +147,18 @@ variable "entitlements_readonly" {
   default     = true
 }
 
+variable "certificates_readonly" {
+  description = <<-EOT
+    Enable certificate scanning: Compute Engine SSL certificates, and Certificate
+    Manager certificates and trust configs. Grants roles/iam.securityReviewer,
+    the same role iam_readonly grants, so it works with iam_readonly off. No API
+    is enabled: a project that has not enabled compute or certificatemanager has
+    no certificates to read.
+  EOT
+  type        = bool
+  default     = true
+}
+
 variable "enable_per_project_apis" {
   description = <<-EOT
     Enable the APIs the enabled features call on each monitored project and on
