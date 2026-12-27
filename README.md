@@ -142,6 +142,7 @@ module "hush_security" {
 | exclude_non_agent_vertex_logs | Add a `_Default`-sink exclusion dropping the aiplatform Data Access entries Hush does not read, so they are not billed. **Set to `false` if you already collect aiplatform Data Access logs** (your own audit config or org-wide `allServices`) — excluded entries are never stored and cannot be recovered. | — | `bool` | `true` |
 | mcp_registry_readonly | Enable API Hub read-only access for MCP-registry discovery. Self-contained (same read roles/APIs as above). | `roles/apihub.viewer`, `roles/serviceusage.serviceUsageConsumer`, `roles/iam.securityReviewer`, `roles/logging.viewer`, `roles/policyanalyzer.activityAnalysisViewer` | `bool` | `true` |
 | entitlements_readonly | Enable IAM entitlement scanning. Custom role definitions need `roles/iam.roleViewer`; bindings are read through the always-granted `roles/cloudasset.viewer`. | `roles/iam.roleViewer` | `bool` | `true` |
+| certificates_readonly | Enable certificate scanning: Compute Engine SSL certificates, and Certificate Manager certificates and trust configs. Shares its role with `iam_readonly` and works with it off. Enables no API. | `roles/iam.securityReviewer` | `bool` | `true` |
 
 > The two vertex-activity mutations (audit config and exclusion) follow
 > `enable_per_project_apis` and skip the service-account project, like the
@@ -170,6 +171,7 @@ nor on `terraform destroy`, since it may have been in use before.
 | gcs_tf_state_readonly | `storage.googleapis.com` |
 | artifact_registry_readonly | `artifactregistry.googleapis.com` |
 | entitlements_readonly | `iam.googleapis.com` |
+| certificates_readonly | none |
 | vertex_agents_readonly | `aiplatform.googleapis.com`, `policyanalyzer.googleapis.com` (also with `enable_per_project_apis = false`) |
 | mcp_registry_readonly | `apihub.googleapis.com`, `policyanalyzer.googleapis.com` (also with `enable_per_project_apis = false`) |
 
