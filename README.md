@@ -10,16 +10,42 @@ Terraform module to integrate your GCP project(s) with Hush Security.
 | google | >= 4.0 |
 | random | >= 3.0 |
 
-## Deployment Modes
+## Onboarding scope
 
-This module supports two deployment modes:
+`onboarding_scope` chooses where the read roles of the enabled features are granted.
 
-- **Single Project**: Onboard a specific GCP project by providing its ID.
-- **Organization**: Auto-discover and onboard all active projects under a GCP organization, including folders up to three levels deep. For deeper nesting, set `project_ids` explicitly.
+- **`organization`** (default, recommended): the roles are bound once on the organization, so every project in it is covered, including projects created later. The apply is short regardless of the number of projects.
+- **`project`**: the roles are bound on each onboarded project and nothing but `roles/browser` is granted on the organization. A project created later has no roles until the next apply.
+
+In both scopes the APIs, and Vertex activity logging when enabled, are set up per onboarded project. `project_ids` and `excluded_project_ids` choose those projects:
+
+| | `organization` scope | `project` scope |
+|---|---|---|
+| Roles | on the organization | on each onboarded project |
+| APIs and Vertex activity logging | on each onboarded project | on each onboarded project |
+| A project left out with `excluded_project_ids` | readable through the organization roles, no API enabled on it, not scanned unless selected in Hush | no access |
+
+Which projects Hush scans is chosen in the Hush integration, in either scope.
+
+## Project selection
+
+- **Explicit**: list the projects in `project_ids`.
+- **Auto-discovery**: with `project_ids` unset, all active projects under the organization are onboarded, including folders up to three levels deep. For deeper nesting, set `project_ids` explicitly.
+
+## Upgrading from 1.x
+
+2.0 changes the default: without `onboarding_scope`, the roles move to the organization.
+
+- **Keep per-project grants**: set `onboarding_scope = "project"`. The plan shows no change to the grants.
+- **Move to the organization**: leave the default. One apply creates the organization bindings and destroys the per-project ones. The service account and its email do not change, so nothing has to be updated in Hush. To avoid any gap in access, first add the organization bindings alone with `terraform apply -target='module.hush_security.google_organization_iam_member.hush_roles'`, then apply the rest.
+
+Whoever applies in organization scope needs permission to set IAM policy on the organization (for example Organization Administrator), which 1.x already needed for `roles/browser`.
 
 ## Usage
 
 ### Single Project (Explicit)
+
+Roles on that project only.
 
 ```hcl
 module "hush_security" {
@@ -31,6 +57,7 @@ module "hush_security" {
 
   service_account_project_id = "my-project-id"
   project_ids                = ["my-project-id"]
+  onboarding_scope           = "project"
 }
 ```
 
@@ -52,10 +79,13 @@ module "hush_security" {
 
   service_account_project_id = "my-project-id"
   project_ids                = ["my-project-id"]
+  onboarding_scope           = "project"
 }
 ```
 
 ### Organization (Auto-Discover)
+
+Roles on the organization, APIs on every active project.
 
 ```hcl
 module "hush_security" {
@@ -113,7 +143,13 @@ module "hush_security" {
 |------|-------------|------|:--------:|
 | hush_org_id | Your Hush Security organization ID. | `string` | yes |
 | service_account_project_id | GCP project ID where the service account will be created. | `string` | yes |
-| gcp_organization_id | Numeric GCP organization ID. Scopes discovery and grants org-level roles/browser. | `string` | yes |
+| gcp_organization_id | Numeric GCP organization ID. Scopes discovery, receives `roles/browser`, and in `organization` scope the feature roles. | `string` | yes |
+
+### Scope
+
+| Name | Description | Type | Default | Required |
+|------|-------------|------|---------|:--------:|
+| onboarding_scope | Where the feature roles are granted: `organization` or `project`. | `string` | `"organization"` | no |
 
 ### Optional — Integration ID
 
@@ -141,7 +177,7 @@ module "hush_security" {
 | manage_vertex_audit_config | Let the module manage the aiplatform audit config for `vertex_activity_readonly`. **The audit config is authoritative for the aiplatform service**: it replaces any pre-existing aiplatform audit config (other services untouched) and is removed on disable/destroy. Set to `false` to take only the read grant, e.g. when Data Access logging is enforced by org policy. | — | `bool` | `true` |
 | exclude_non_agent_vertex_logs | Add a `_Default`-sink exclusion dropping the aiplatform Data Access entries Hush does not read, so they are not billed. **Set to `false` if you already collect aiplatform Data Access logs** (your own audit config or org-wide `allServices`) — excluded entries are never stored and cannot be recovered. | — | `bool` | `true` |
 | mcp_registry_readonly | Enable API Hub read-only access for MCP-registry discovery. Self-contained (same read roles/APIs as above). | `roles/apihub.viewer`, `roles/serviceusage.serviceUsageConsumer`, `roles/iam.securityReviewer`, `roles/logging.viewer`, `roles/policyanalyzer.activityAnalysisViewer` | `bool` | `true` |
-| entitlements_readonly | Enable IAM entitlement scanning. Custom role definitions need `roles/iam.roleViewer`; bindings are read through the always-granted `roles/cloudasset.viewer`. | `roles/iam.roleViewer` | `bool` | `true` |
+| entitlements_readonly | Enable IAM entitlement scanning. Custom role definitions need `roles/iam.roleViewer`; bindings are read through the always-granted `roles/cloudasset.viewer`. In `organization` scope it also reads the policies of the organization and its folders and the organization's custom roles; in `project` scope what a principal inherits from above its project is not seen. | `roles/iam.roleViewer`; in `organization` scope `roles/iam.organizationRoleViewer` in its place and `roles/iam.securityReviewer`, both on the organization | `bool` | `true` |
 | certificates_readonly | Enable certificate scanning: Compute Engine SSL certificates, and Certificate Manager certificates and trust configs. Shares its role with `iam_readonly` and works with it off. Enables no API. | `roles/iam.securityReviewer` | `bool` | `true` |
 
 > The two vertex-activity mutations (audit config and exclusion) follow
@@ -155,6 +191,8 @@ module "hush_security" {
 > or delete it and let terraform recreate it.
 
 > `roles/cloudasset.viewer` and org-level `roles/browser` are always granted.
+>
+> An organization does not accept `roles/iam.roleViewer`, so in `organization` scope `roles/iam.organizationRoleViewer` is bound in its place.
 
 ### APIs enabled
 
@@ -175,6 +213,11 @@ nor on `terraform destroy`, since it may have been in use before.
 | vertex_agents_readonly | `aiplatform.googleapis.com`, `policyanalyzer.googleapis.com` (also with `enable_per_project_apis = false`) |
 | mcp_registry_readonly | `apihub.googleapis.com`, `policyanalyzer.googleapis.com` (also with `enable_per_project_apis = false`) |
 
+`secretmanager.googleapis.com` and `artifactregistry.googleapis.com` cannot be
+enabled on a project without a billing account. They are left out on such
+projects, which are listed in the `projects_without_billing` output; the
+features that call them return nothing there.
+
 The service-account project also gets `cloudresourcemanager.googleapis.com`,
 `cloudasset.googleapis.com`, `monitoring.googleapis.com` and
 `policyanalyzer.googleapis.com` in every configuration.
@@ -192,6 +235,7 @@ The service-account project also gets `cloudresourcemanager.googleapis.com`,
 | service_account_email | Email of the Hush onboarding service account. |
 | service_account_id | Full resource ID of the service account. |
 | onboarded_project_ids | List of project IDs that were onboarded. |
+| projects_without_billing | Onboarded projects without a billing account, with the APIs not enabled on each for that reason. |
 
 ## Integration
 
