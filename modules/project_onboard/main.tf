@@ -6,8 +6,36 @@ resource "google_project_iam_member" "hush_roles" {
   member  = var.iam_member
 }
 
+# these apis cannot be enabled on a project without a billing account, and one
+# such project would fail the whole apply. they are left out there and the
+# project is reported in apis_skipped_without_billing.
+locals {
+  billing_only_apis = [
+    "artifactregistry.googleapis.com",
+    "secretmanager.googleapis.com",
+  ]
+  wanted_billing_only_apis = [
+    for api in var.required_apis : api if contains(local.billing_only_apis, api)
+  ]
+  has_billing = (
+    length(local.wanted_billing_only_apis) == 0
+    || try(data.google_project.this[0].billing_account, null) != null
+  )
+  apis_skipped_without_billing = local.has_billing ? [] : local.wanted_billing_only_apis
+  apis_to_enable = [
+    for api in var.required_apis : api
+    if !contains(local.apis_skipped_without_billing, api)
+  ]
+}
+
+data "google_project" "this" {
+  count = length(local.wanted_billing_only_apis) > 0 ? 1 : 0
+
+  project_id = var.project_id
+}
+
 resource "google_project_service" "per_project_apis" {
-  for_each = toset(var.required_apis)
+  for_each = toset(local.apis_to_enable)
 
   project            = var.project_id
   service            = each.value
