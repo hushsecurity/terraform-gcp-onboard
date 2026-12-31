@@ -107,8 +107,10 @@ locals {
   organization_role_equivalents = {
     "roles/iam.roleViewer" = "roles/iam.organizationRoleViewer"
   }
+  # folder and organization policies are readable only from the organization
+  entitlements_organization_roles = var.entitlements_readonly ? ["roles/iam.securityReviewer"] : []
   organization_roles = local.organization_scope ? distinct([
-    for role in local.iam_roles :
+    for role in concat(local.iam_roles, local.entitlements_organization_roles) :
     lookup(local.organization_role_equivalents, role, role)
   ]) : []
   project_roles = local.organization_scope ? [] : local.iam_roles

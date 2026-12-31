@@ -157,7 +157,11 @@ variable "entitlements_readonly" {
   description = <<-EOT
     Enable IAM entitlement scanning. Grants roles/iam.roleViewer to read custom
     role definitions; bindings are read through roles/cloudasset.viewer, which
-    is always granted.
+    is always granted. With onboarding_scope "organization" it also grants
+    roles/iam.securityReviewer there, and roles/iam.organizationRoleViewer in
+    place of roleViewer, so the policies of the organization and its folders and
+    the organization's custom roles are read too. With "project" those are not
+    granted and what a principal inherits from above is not seen.
   EOT
   type        = bool
   default     = true
