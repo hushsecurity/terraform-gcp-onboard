@@ -26,6 +26,14 @@ resource "google_organization_iam_member" "browser" {
   member = local.iam_member
 }
 
+resource "google_organization_iam_member" "hush_roles" {
+  for_each = toset(local.organization_roles)
+
+  org_id = var.gcp_organization_id
+  role   = each.value
+  member = local.iam_member
+}
+
 resource "google_project_service" "required_apis" {
   # IAM calls are billed to the service account's own project, so it needs the
   # feature APIs too, whether or not it is one of the monitored projects.

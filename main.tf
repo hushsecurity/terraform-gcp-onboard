@@ -9,7 +9,7 @@ module "project_onboard" {
 
   project_id    = each.value
   iam_member    = local.iam_member
-  iam_roles     = local.iam_roles
+  iam_roles     = local.project_roles
   required_apis = each.value == local.service_account_project_id ? [] : local.per_project_apis
   # audit-config/exclusion mutations follow the same levers as the APIs: not
   # on the SA project, and not when enable_per_project_apis opts out of

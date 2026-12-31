@@ -35,6 +35,22 @@ variable "gcp_organization_id" {
   }
 }
 
+variable "onboarding_scope" {
+  description = <<-EOT
+    Where the feature roles are granted. "organization" grants them once on the
+    organization, so every project in it is covered, new ones included.
+    "project" grants them on each onboarded project. APIs and Vertex activity
+    logging are set up per onboarded project in both.
+  EOT
+  type        = string
+  default     = "organization"
+
+  validation {
+    condition     = contains(["organization", "project"], var.onboarding_scope)
+    error_message = "onboarding_scope must be \"organization\" or \"project\"."
+  }
+}
+
 variable "service_account_project_id" {
   description = "GCP project ID where the service account will be created."
   type        = string

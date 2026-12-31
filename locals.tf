@@ -99,4 +99,17 @@ locals {
     local.agents_enabled ? "roles/logging.viewer" : "",
     local.agents_enabled ? "roles/policyanalyzer.activityAnalysisViewer" : "",
   ])
+
+  # the roles go to one place: the organization, or each onboarded project
+  organization_scope = var.onboarding_scope == "organization"
+  # an organization rejects roles/iam.roleViewer as not supported, and
+  # roles/iam.organizationRoleViewer reads the same there
+  organization_role_equivalents = {
+    "roles/iam.roleViewer" = "roles/iam.organizationRoleViewer"
+  }
+  organization_roles = local.organization_scope ? distinct([
+    for role in local.iam_roles :
+    lookup(local.organization_role_equivalents, role, role)
+  ]) : []
+  project_roles = local.organization_scope ? [] : local.iam_roles
 }
